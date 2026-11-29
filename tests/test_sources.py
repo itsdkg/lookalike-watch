@@ -11,7 +11,7 @@ from lookalike_watch.dnscheck import DnsResult, check_domain, check_many, looks_
 from lookalike_watch.net import USER_AGENT, HostRateLimiter, JsonCache
 from lookalike_watch.rdap import BOOTSTRAP_URL, RdapClient
 
-from .conftest import FakeResolver, load
+from .conftest import FakeResolver, crtsh_emulator, load
 
 # ------------------------------------------------------------------------------------------ DNS
 
@@ -105,12 +105,28 @@ async def test_crtsh_down_is_reported_not_raised(tmp_path):
 
 
 @respx.mock
-async def test_crtsh_for_domain_filters_unrelated_names(tmp_path):
-    respx.get("https://crt.sh/").mock(return_value=httpx.Response(200, json=load("crtsh_typo.json")))
+async def test_crtsh_for_domain_uses_exact_and_dot_wildcard(tmp_path):
+    route = respx.get("https://crt.sh/").mock(side_effect=crtsh_emulator(load("crtsh_typo.json")))
     client, ct = _ct(tmp_path)
     async with client:
         certs = await ct.for_domain("exampel.ch")
-    assert [c.serial for c in certs] == ["dd04"]  # myexampel.ch is dropped
+    assert [c.serial for c in certs] == ["dd04"]  # myexampel.ch is not a subdomain
+    assert [c.request.url.params["q"] for c in route.calls] == ["exampel.ch", "%.exampel.ch"]
+
+
+@respx.mock
+async def test_certspotter_parse_and_optional_key(tmp_path, monkeypatch):
+    from lookalike_watch.ct import CERTSPOTTER_URL, CertSpotterClient
+
+    route = respx.get(CERTSPOTTER_URL).mock(return_value=httpx.Response(200, json=load("certspotter_exampel.json")))
+    client = httpx.AsyncClient()
+    cs = CertSpotterClient(client, JsonCache(tmp_path), HostRateLimiter(0.0), api_key="k", backoff=0.0)
+    async with client:
+        certs = await cs.for_domain("exampel.ch")
+    assert certs[0].issuer == "E6" and certs[0].not_before.startswith("2026-11-27")
+    req = route.calls[0].request
+    assert req.headers["authorization"] == "Bearer k"
+    assert req.url.params["include_subdomains"] == "true"
 
 
 async def test_rate_limiter_spaces_requests():

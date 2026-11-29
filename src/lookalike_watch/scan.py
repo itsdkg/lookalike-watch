@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
@@ -12,7 +13,7 @@ from pathlib import Path
 import httpx
 
 from . import __version__
-from .ct import Certificate, CrtShClient, group_by_domain, parse_ts
+from .ct import Certificate, CertSpotterClient, CrtShClient, group_by_domain, merge, parse_ts
 from .dnscheck import DnsResult, Resolver, check_many, looks_parked
 from .generator import DEFAULT_TLDS, DEFAULT_WORDS, Candidate, generate, parse_domain, to_ascii
 from .httpprobe import HeadResult, head, make_head_client
@@ -64,6 +65,7 @@ class ScanOptions:
     owned: tuple[str, ...] = ()
     concurrency: int = 32
     use_ct: bool = True
+    use_certspotter: bool = False  # optional second CT source, per-domain only
     ct_brand_search: bool = True
     ct_limit: int = 40
     use_rdap: bool = True
@@ -157,6 +159,15 @@ async def run_scan(
         if options.use_ct:
             ct = CrtShClient(client, cache, limiter, backoff=backoff)
             brand_covered: set[str] = set()
+            # Health check: the brand's own domain almost always has certificates. An empty answer means
+            # crt.sh is lagging or degraded, so empty results for look-alikes cannot be trusted either.
+            own = await ct.for_domain(brand_ascii)
+            crtsh_suspect = own is not None and not own
+            if crtsh_suspect:
+                notes.append(
+                    f"crt.sh returned no certificates even for {brand_ascii} itself; its data looked incomplete "
+                    "during this run, so 'no certificate' below means 'unknown'."
+                )
             if options.ct_brand_search and len(brand.label) >= 4:
                 ascii_label = (to_ascii(brand.label) or brand.label).lower()
                 log(f"[lookalike-watch] crt.sh: certificates for any name containing '{ascii_label}'")
@@ -169,17 +180,19 @@ async def run_scan(
                         certs_by_domain[d] = cs
                         if d not in by_domain and ascii_label in d:
                             by_domain[d] = Candidate(domain=d, kind="ct-discovered")
-                    brand_covered = {d for d in by_domain if ascii_label in d}
+                    if brand_certs or not crtsh_suspect:
+                        brand_covered = {d for d in by_domain if ascii_label in d}
                     extra = [d for d in by_domain if d not in dns_results]
                     if extra:
                         log(f"  crt.sh found {len(extra)} extra names containing the brand; resolving them")
                         dns_results.update(await check_many(resolver, extra, concurrency=options.concurrency))
             elif options.ct_brand_search:
                 notes.append("Brand label shorter than 4 characters: the brand-wide crt.sh search was skipped.")
-            todo = [d for d, r in dns_results.items() if r.registered and d not in brand_covered]
+            registered_now = [d for d, r in dns_results.items() if r.registered]
+            todo = [d for d in registered_now if d not in brand_covered]
             if len(todo) > options.ct_limit:
                 notes.append(
-                    f"crt.sh was asked about {options.ct_limit} of {len(todo)} registered typo/homoglyph names "
+                    f"crt.sh was asked about {options.ct_limit} of {len(todo)} registered names "
                     "(--ct-limit); the rest have no certificate data."
                 )
                 todo = todo[: options.ct_limit]
@@ -187,7 +200,7 @@ async def run_scan(
                 log(f"  crt.sh {i}/{len(todo)}: {d}")
                 res = await ct.for_domain(d)
                 if res is not None:
-                    certs_by_domain[d] = res
+                    certs_by_domain[d] = merge(certs_by_domain.get(d, []), res)
             sources["crt.sh"] = f"{ct.requests_made} requests (rest from cache), {len(ct.failures)} failed"
             if ct.failures:
                 notes.append(
@@ -196,6 +209,21 @@ async def run_scan(
                     + (" ..." if len(ct.failures) > 5 else "")
                     + ". Certificate data is incomplete for this run."
                 )
+            if options.use_certspotter:
+                cs_client = CertSpotterClient(
+                    client, cache, limiter, api_key=os.environ.get("CERTSPOTTER_API_KEY", ""), backoff=backoff
+                )
+                cs_todo = registered_now[: options.ct_limit]
+                log(f"[lookalike-watch] Cert Spotter for {len(cs_todo)} registered names")
+                for d in cs_todo:
+                    res = await cs_client.for_domain(d)
+                    if res is not None:
+                        certs_by_domain[d] = merge(certs_by_domain.get(d, []), res)
+                sources["certspotter"] = (
+                    f"{cs_client.requests_made} requests (rest from cache), {len(cs_client.failures)} failed"
+                )
+                if cs_client.failures:
+                    notes.append("Cert Spotter did not answer for: " + "; ".join(cs_client.failures[:5]) + ".")
         else:
             sources["crt.sh"] = "disabled"
 

@@ -94,7 +94,7 @@ def test_tld_swaps_include_swiss_and_eu_but_not_original():
     out = domains("tld-swap")
     expected = {f"example.{t}" for t in DEFAULT_TLDS if t != "ch"}
     assert out == expected
-    assert "example.li" in out and "example.eu" in out and "example.ch" not in out
+    assert "example.li" in out and "example.eu" in out and "example.cam" in out and "example.ch" not in out
 
 
 def test_added_words_in_four_languages():
@@ -109,6 +109,8 @@ def test_added_words_in_four_languages():
         "example-paiement.ch",
         "secure-example.ch",
         "example-login.com",
+        "example-switzerland.com",
+        "example-schweiz.ch",
     ):
         assert d in out, d
     words = {c.word for c in generate("example.ch", kinds=["added-word"])}

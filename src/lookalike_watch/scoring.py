@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .generator import PAYMENT_WORDS, Candidate
+from .generator import COUNTRY_WORDS, PAYMENT_WORDS, Candidate
 
 #: Points per signal. Kept in one place so the README table and the code cannot drift apart.
 WEIGHTS: dict[str, int] = {
@@ -13,6 +13,7 @@ WEIGHTS: dict[str, int] = {
     "kind:idn-homoglyph": 25,
     "kind:homoglyph": 20,
     "kind:payment-word": 20,
+    "kind:country-word": 15,
     "kind:added-word": 10,
     "kind:tld-swap": 10,
     "kind:subdomain-as-domain": 10,
@@ -82,6 +83,11 @@ def score(s: Signals, *, now: datetime, cert_days: int = 30, registration_days: 
     elif c.kind == "added-word" and c.word in PAYMENT_WORDS:
         pts += WEIGHTS["kind:payment-word"]
         reasons.append(f'Combines the brand with the payment word "{c.word}", the pattern behind fake invoices.')
+    elif c.kind == "added-word" and c.word in COUNTRY_WORDS:
+        pts += WEIGHTS["kind:country-word"]
+        reasons.append(
+            f'Adds the country word "{c.word}", the pattern of info@company-switzerland.com posing as company.ch.'
+        )
     elif c.kind == "added-word":
         pts += WEIGHTS["kind:added-word"]
         reasons.append(f'Combines the brand with "{c.word}", a common lure for credential phishing.')

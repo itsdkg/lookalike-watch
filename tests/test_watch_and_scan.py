@@ -18,21 +18,16 @@ from lookalike_watch.report import console, to_csv, to_html, to_json
 from lookalike_watch.scan import Finding, ScanOptions, run_scan
 from lookalike_watch.store import Store, diff
 
-from .conftest import FakeResolver, load
+from .conftest import FakeResolver, crtsh_emulator, load
 
 NOW = datetime(2026, 11, 29, 12, tzinfo=UTC)
 
 
-def _mock_public_sources() -> respx.Route:
-    def crtsh(request: httpx.Request) -> httpx.Response:
-        q = request.url.params["q"]
-        if q == "%example%":
-            return httpx.Response(200, json=load("crtsh_brand.json"))
-        if q == "%exampel.ch":
-            return httpx.Response(200, json=load("crtsh_typo.json"))
-        return httpx.Response(200, json=[])
-
-    route = respx.get("https://crt.sh/").mock(side_effect=crtsh)
+def _mock_public_sources(brand_has_certs: bool = True) -> respx.Route:
+    rows = [*load("crtsh_brand.json"), *load("crtsh_typo.json")]
+    if not brand_has_certs:
+        rows = [r for r in rows if "example.ch" not in r["name_value"]]
+    route = respx.get("https://crt.sh/").mock(side_effect=crtsh_emulator(rows))
     respx.get(BOOTSTRAP_URL).mock(return_value=httpx.Response(200, json=load("rdap_bootstrap.json")))
     respx.get("https://rdap.registry.test/com/v1/domain/example-invoice.com").mock(
         return_value=httpx.Response(200, json=load("rdap_domain.json"))
@@ -83,8 +78,9 @@ async def test_full_scan_with_mocked_sources(fake_zones, tmp_path):
 
     # crt.sh: one brand-wide query, then only names that do not contain the brand label
     asked = [c.request.url.params["q"] for c in crt.calls]
-    assert asked[0] == "%example%"
-    assert "%exampel.ch" in asked and "%example-rechnung.ch" not in asked
+    assert asked[:3] == ["example.ch", "%.example.ch", "%example%"]  # health check, then brand-wide search
+    assert {"exampel.ch", "%.exampel.ch"} <= set(asked) and "example-rechnung.ch" not in asked
+    assert not any("crt.sh returned no certificates" in n for n in result.notes)
     assert any("No RDAP" in n and ".ch" in n for n in result.notes)
 
 
@@ -94,6 +90,32 @@ async def test_no_contact_with_found_domains_by_default(fake_zones, tmp_path):
     await _scan(fake_zones, tmp_path)
     hosts = {c.request.url.host for c in respx.calls}
     assert hosts <= {"crt.sh", "data.iana.org", "rdap.registry.test"}
+    assert "api.certspotter.com" not in hosts  # optional source, off by default
+
+
+@respx.mock
+async def test_crtsh_health_check_flags_incomplete_data(fake_zones, tmp_path):
+    _mock_public_sources(brand_has_certs=False)
+    result = await _scan(fake_zones, tmp_path)
+    assert any("crt.sh returned no certificates even for example.ch" in n for n in result.notes)
+
+
+@respx.mock
+async def test_certspotter_adds_certificates_when_enabled(fake_zones, tmp_path):
+    from lookalike_watch.ct import CERTSPOTTER_URL
+
+    _mock_public_sources()
+
+    def cs(request: httpx.Request) -> httpx.Response:
+        if request.url.params["domain"] == "exampel.ch":
+            return httpx.Response(200, json=load("certspotter_exampel.json"))
+        return httpx.Response(200, json=[])
+
+    respx.get(CERTSPOTTER_URL).mock(side_effect=cs)
+    result = await _scan(fake_zones, tmp_path, use_certspotter=True)
+    typo = next(f for f in result.findings if f.domain == "exampel.ch")
+    assert typo.cert_count == 2 and "new-cert" in typo.flags  # crt.sh (2024) + Cert Spotter (2026-11-27)
+    assert "certspotter" in result.sources
 
 
 @respx.mock

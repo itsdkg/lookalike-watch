@@ -66,3 +66,24 @@ def fake_zones() -> dict[str, dict[str, list[str]]]:
         "example.ch": {"NS": ["ns1.brand.test"], "A": ["192.0.2.50"], "MX": ["10 mail.brand.test"]},
         "example.li": {"NS": ["ns1.brand.test"], "A": ["192.0.2.50"]},
     }
+
+
+def crtsh_emulator(rows: list[dict]):
+    """Mimics crt.sh identity matching: exact name, '%.domain' (subdomains) and '%text%' (substring)."""
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        q = request.url.params["q"].lower()
+
+        def names(r: dict) -> set[str]:
+            return {n.lower() for n in r["name_value"].splitlines()} | {r["common_name"].lower()}
+
+        if q.startswith("%.") and not q.endswith("%"):
+            hit = [r for r in rows if any(n.endswith(q[1:]) for n in names(r))]
+        elif q.startswith("%") and q.endswith("%"):
+            hit = [r for r in rows if any(q.strip("%") in n for n in names(r))]
+        else:
+            hit = [r for r in rows if q in names(r)]
+        return httpx.Response(200, json=hit)
+
+    return handler

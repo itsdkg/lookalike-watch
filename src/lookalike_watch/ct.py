@@ -115,11 +115,81 @@ class CrtShClient:
         return parse_crtsh(rows or [])
 
     async def for_domain(self, domain: str) -> list[Certificate] | None:
-        """Certificates for the domain itself and its subdomains (one ``%domain`` query, filtered)."""
-        certs = await self.search(f"%{domain}")
-        if certs is None:
+        """Certificates for the domain itself and its subdomains (exact + ``%.domain`` queries).
+
+        A leading ``%`` without the dot is not indexed by crt.sh and tends to time out, so it is avoided.
+        """
+        exact = await self.search(domain)
+        subs = await self.search(f"%.{domain}")
+        if exact is None and subs is None:
             return None
-        return [c for c in certs if any(n.lstrip("*.") == domain or n.endswith("." + domain) for n in c.names)]
+        return merge(exact or [], subs or [])
+
+
+def merge(*lists: list[Certificate]) -> list[Certificate]:
+    by_serial: dict[str, Certificate] = {}
+    for certs in lists:
+        for c in certs:
+            by_serial.setdefault(c.serial, c)
+    return sorted(by_serial.values(), key=lambda c: c.not_before, reverse=True)
+
+
+CERTSPOTTER_URL = "https://api.certspotter.com/v1/issuances"
+
+
+def parse_certspotter(rows: list[dict]) -> list[Certificate]:
+    out = []
+    for row in rows or []:
+        issuer = row.get("issuer") or {}
+        out.append(
+            Certificate(
+                crtsh_id=0,
+                serial=str(row.get("cert_sha256") or row.get("tbs_sha256") or row.get("id")),
+                issuer=_issuer_cn(str(issuer.get("name", ""))) if isinstance(issuer, dict) else "",
+                names=tuple(sorted({str(n).lower() for n in row.get("dns_names", []) or []})),
+                not_before=str(row.get("not_before") or "").replace("Z", ""),
+                not_after=str(row.get("not_after") or "").replace("Z", ""),
+            )
+        )
+    return sorted(out, key=lambda c: c.not_before, reverse=True)
+
+
+class CertSpotterClient:
+    """Optional second CT source (SSLMate Cert Spotter API). Works without a key at a low hourly
+    quota; set CERTSPOTTER_API_KEY for more. It has no substring search, only per-domain lookups."""
+
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        cache: JsonCache,
+        limiter: HostRateLimiter,
+        *,
+        api_key: str = "",
+        ttl: float = 12 * 3600,
+        retries: int = 1,
+        backoff: float = 5.0,
+    ):
+        self.client, self.cache, self.limiter = client, cache, limiter
+        self.api_key, self.ttl, self.retries, self.backoff = api_key, ttl, retries, backoff
+        self.requests_made = 0
+        self.failures: list[str] = []
+
+    async def for_domain(self, domain: str) -> list[Certificate] | None:
+        rows = self.cache.get("certspotter", domain, self.ttl)
+        if rows is None:
+            self.requests_made += 1
+            params = {"domain": domain, "include_subdomains": "true", "expand": ["dns_names", "issuer"]}
+            headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else None
+            try:
+                rows = await get_json(
+                    self.client, self.limiter, CERTSPOTTER_URL, params=params, headers=headers,
+                    retries=self.retries, backoff=self.backoff,
+                )  # fmt: skip
+            except FetchError as e:
+                self.failures.append(f"{domain}: {e}")
+                return None
+            self.cache.put("certspotter", domain, rows or [])
+        return parse_certspotter(rows or [])
 
 
 _TWO_PART_SECOND_LEVELS = frozenset({"co", "com", "net", "org", "ac", "gov", "edu", "ltd", "plc", "me"})

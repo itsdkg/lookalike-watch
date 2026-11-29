@@ -96,7 +96,8 @@ async def get_json(
     limiter: HostRateLimiter,
     url: str,
     *,
-    params: dict[str, str] | None = None,
+    params: dict | None = None,
+    headers: dict[str, str] | None = None,
     retries: int = 2,
     backoff: float = 5.0,
     not_found_ok: bool = False,
@@ -106,7 +107,7 @@ async def get_json(
     for attempt in range(retries + 1):
         lock = await limiter.wait(url)
         try:
-            resp = await client.get(url, params=params)
+            resp = await client.get(url, params=params, headers=headers)
         except httpx.HTTPError as e:
             last_error = type(e).__name__
             resp = None

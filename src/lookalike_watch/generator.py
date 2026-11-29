@@ -15,22 +15,28 @@ import idna
 # Static data
 # --------------------------------------------------------------------------------------------
 
-#: TLDs tried for TLD swaps: common gTLDs plus Swiss/EU ccTLDs.
+#: TLDs tried for TLD swaps: common gTLDs plus Swiss/EU ccTLDs. ".cam" is included because the Swiss
+#: NCSC/BACS documented a BEC case that used it as a stand-in for ".com" (week 50/2024 review).
 DEFAULT_TLDS: tuple[str, ...] = (
     "ch", "li", "com", "net", "org", "co", "io", "eu", "de", "fr", "it",
-    "info", "biz", "online", "site",
+    "info", "biz", "online", "site", "cam",
 )  # fmt: skip
 
 #: Words fraudsters attach to a brand for invoice and credential lures (EN, DE, FR, IT).
 DEFAULT_WORDS: tuple[str, ...] = (
     "invoice", "billing", "payment", "secure", "login", "support",
     "rechnung", "zahlung", "facture", "paiement", "fattura",
+    # country words: BACS warns about info@company-switzerland.com posing as info@company.ch
+    "switzerland", "schweiz", "suisse", "svizzera", "swiss",
 )  # fmt: skip
 
 #: Words whose presence points at payment fraud rather than generic phishing.
 PAYMENT_WORDS: frozenset[str] = frozenset(
     {"invoice", "billing", "payment", "rechnung", "zahlung", "facture", "paiement", "fattura"}
 )
+
+#: Country words: they make a foreign registration read like the company's own Swiss domain.
+COUNTRY_WORDS: frozenset[str] = frozenset({"switzerland", "schweiz", "suisse", "svizzera", "swiss"})
 
 # Keyboard rows. Swiss and German users type on QWERTZ, so both layouts are used.
 _QWERTY = ("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm")

@@ -95,3 +95,9 @@ def test_defensive_suggestions_prefer_tld_swaps_and_skip_registered():
     assert len(sugg) == 5
     assert all(c.domain != "example.com" for c in sugg)
     assert sugg[0].kind == "tld-swap"
+
+
+def test_country_word_has_its_own_reason():
+    r = score(sig("added-word", "switzerland", has_mx=True), now=NOW)
+    assert r.points == WEIGHTS["registered"] + WEIGHTS["kind:country-word"] + WEIGHTS["mx"]
+    assert any("switzerland" in x for x in r.reasons)

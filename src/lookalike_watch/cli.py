@@ -45,6 +45,11 @@ def _add_scan_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--concurrency", type=int, default=32, help="parallel DNS lookups (default 32)")
     p.add_argument("--dns-timeout", type=float, default=3.0, help="seconds per DNS attempt (default 3)")
     p.add_argument("--no-ct", action="store_true", help="skip crt.sh certificate-transparency search")
+    p.add_argument(
+        "--certspotter",
+        action="store_true",
+        help="also ask SSLMate Cert Spotter about each registered look-alike (optional CERTSPOTTER_API_KEY)",
+    )
     p.add_argument("--no-ct-brand-search", action="store_true", help="skip the crt.sh search for %%brand%%")
     p.add_argument("--ct-limit", type=int, default=40, help="max registered names asked about at crt.sh (default 40)")
     p.add_argument("--no-rdap", action="store_true", help="skip RDAP registration lookups")
@@ -101,6 +106,7 @@ def _options(args: argparse.Namespace) -> ScanOptions:
         owned=owned_from(args.owned),
         concurrency=args.concurrency,
         use_ct=not args.no_ct,
+        use_certspotter=args.certspotter,
         ct_brand_search=not args.no_ct_brand_search,
         ct_limit=args.ct_limit,
         use_rdap=not args.no_rdap,

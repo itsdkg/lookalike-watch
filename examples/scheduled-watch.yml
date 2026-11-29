@@ -1,0 +1,43 @@
+# Example: run lookalike-watch every morning in GitHub Actions and keep the watch state between runs.
+# Copy to .github/workflows/ in a PRIVATE repository of your own and change BRAND / OWNED.
+# The job fails (exit status 3) when there are new findings, so GitHub e-mails you.
+name: lookalike-watch
+
+on:
+  schedule:
+    - cron: "17 6 * * *"   # 06:17 UTC daily
+  workflow_dispatch:
+
+env:
+  BRAND: example.ch
+  OWNED: example.li,example.com   # your own defensive registrations
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Restore watch state
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: lookalike-state-${{ github.run_id }}
+          restore-keys: lookalike-state-
+      - name: Watch
+        run: |
+          uvx --from git+https://github.com/itsdkg/lookalike-watch lookalike-watch watch "$BRAND" \
+            --owned "$OWNED" --home state --html report.html --json report.json --fail-on-new
+      - name: Save watch state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: lookalike-state-${{ github.run_id }}
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lookalike-report
+          path: report.*

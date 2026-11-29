@@ -66,7 +66,7 @@ async def test_full_scan_with_mocked_sources(fake_zones, tmp_path):
 
     top = result.findings[0]
     assert top.domain == "example-rechnung.ch" and top.level == "high"
-    assert "new-cert" in top.flags and top.newest_cert.startswith("2026-11-20")
+    assert "new-cert" in top.flags and top.first_cert.startswith("2026-11-20")
 
     inv = by["example-invoice.com"]
     assert inv.registered_on.startswith("2026-11-10") and "new-registration" in inv.flags
@@ -114,7 +114,9 @@ async def test_certspotter_adds_certificates_when_enabled(fake_zones, tmp_path):
     respx.get(CERTSPOTTER_URL).mock(side_effect=cs)
     result = await _scan(fake_zones, tmp_path, use_certspotter=True)
     typo = next(f for f in result.findings if f.domain == "exampel.ch")
-    assert typo.cert_count == 2 and "new-cert" in typo.flags  # crt.sh (2024) + Cert Spotter (2026-11-27)
+    assert typo.cert_count == 2  # crt.sh (2024) + Cert Spotter (2026-11-27)
+    assert typo.newest_cert.startswith("2026-11-27") and typo.first_cert.startswith("2024-03-01")
+    assert "new-cert" not in typo.flags  # a renewal on an old name is not a new certificate
     assert "certspotter" in result.sources
 
 

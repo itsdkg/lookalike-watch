@@ -19,7 +19,7 @@ def test_fresh_payment_lookalike_with_mail_is_high():
         has_mx=True,
         has_spf=True,
         has_address=True,
-        newest_cert=NOW - timedelta(days=3),
+        first_cert=NOW - timedelta(days=3),
         registered_on=NOW - timedelta(days=10),
     )
     r = score(s, now=NOW)
@@ -59,7 +59,7 @@ def test_homoglyph_with_mail_is_high():
 
 
 def test_old_certificate_and_registration_do_not_count_as_new():
-    s = sig("tld-swap", newest_cert=NOW - timedelta(days=200), registered_on=NOW - timedelta(days=400))
+    s = sig("tld-swap", first_cert=NOW - timedelta(days=200), registered_on=NOW - timedelta(days=400))
     r = score(s, now=NOW, cert_days=30, registration_days=90)
     assert "new-cert" not in r.flags and "new-registration" not in r.flags
 

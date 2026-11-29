@@ -40,6 +40,7 @@ class Finding:
     spf: str = ""
     cert_count: int = 0
     newest_cert: str = ""
+    first_cert: str = ""
     certs: list[dict] = field(default_factory=list)
     registered_on: str = ""
     registrar: str = ""
@@ -269,7 +270,8 @@ async def run_scan(
             continue
         cand = by_domain[d]
         certs = certs_by_domain.get(d, [])
-        newest = max((c.not_before_dt for c in certs if c.not_before_dt), default=None)
+        dates = [c.not_before_dt for c in certs if c.not_before_dt]
+        newest, first = max(dates, default=None), min(dates, default=None)
         info = rdap_by_domain.get(d)
         hr = head_by_domain.get(d)
         sig = Signals(
@@ -278,7 +280,7 @@ async def run_scan(
             has_spf=bool(r.spf),
             has_address=r.has_address,
             parked=looks_parked(r),
-            newest_cert=newest,
+            first_cert=first,
             cert_count=len(certs),
             registered_on=parse_ts(info.registered) if info else None,
             rdap_available=bool(info and info.available),
@@ -306,6 +308,7 @@ async def run_scan(
                 spf=r.spf,
                 cert_count=len(certs),
                 newest_cert=newest.isoformat() if newest else "",
+                first_cert=first.isoformat() if first else "",
                 certs=[c.to_dict() for c in certs[:5]],
                 registered_on=info.registered if info else "",
                 registrar=info.registrar if info else "",

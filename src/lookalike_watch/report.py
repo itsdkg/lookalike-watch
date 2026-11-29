@@ -73,7 +73,7 @@ def to_json(result: ScanResult, findings: list[Finding], diff: Diff | None = Non
 
 CSV_FIELDS = (
     "domain", "display", "kind", "word", "points", "level", "flags", "change", "mx", "ns", "a", "spf",
-    "cert_count", "newest_cert", "registered_on", "registrar", "abuse_email", "reasons", "actions",
+    "cert_count", "first_cert", "newest_cert", "registered_on", "registrar", "abuse_email", "reasons", "actions",
 )  # fmt: skip
 
 
@@ -140,7 +140,11 @@ def _finding_html(f: Finding, show_change: bool) -> str:
         ("NS", ", ".join(f.ns) or "none"),
         ("A / AAAA", ", ".join([*f.a, *f.aaaa]) or "none"),
         ("SPF", f.spf or "none"),
-        ("Certificates", f"{f.cert_count} in crt.sh" + (f", newest {f.newest_cert[:10]}" if f.newest_cert else "")),
+        (
+            "Certificates",
+            f"{f.cert_count} in CT logs"
+            + (f", first {f.first_cert[:10]}, newest {f.newest_cert[:10]}" if f.newest_cert else ""),
+        ),
         ("Registered", f.registered_on[:10] if f.registered_on else "unknown"),
         ("Registrar", f.registrar or "unknown"),
         ("Abuse contact", f.abuse_email or "unknown"),

@@ -1,0 +1,4 @@
+# Domains you own (one per line). They and their subdomains are never reported.
+# Use with: lookalike-watch watch example.ch --owned @examples/owned.txt
+example.li
+example-ch.com

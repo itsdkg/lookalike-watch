@@ -42,7 +42,7 @@ class Signals:
     has_spf: bool = False
     has_address: bool = False
     parked: bool = False
-    newest_cert: datetime | None = None
+    first_cert: datetime | None = None  # oldest certificate seen for the name
     cert_count: int = 0
     registered_on: datetime | None = None
     rdap_available: bool = False
@@ -120,14 +120,16 @@ def score(s: Signals, *, now: datetime, cert_days: int = 30, registration_days: 
         flags.append("spf")
         reasons.append("Publishes an SPF record, which is set up when a domain is meant to send e-mail.")
 
-    if s.newest_cert is not None:
-        age = (now - s.newest_cert).days
+    # Only the FIRST certificate counts: active sites renew every 60-90 days, so "a recent
+    # certificate" alone says nothing. A first certificate means TLS was set up recently.
+    if s.first_cert is not None:
+        age = (now - s.first_cert).days
         if age <= cert_days:
             pts += WEIGHTS["new-cert"]
             flags.append("new-cert")
             reasons.append(
-                f"New TLS certificate issued {s.newest_cert:%Y-%m-%d} ({max(age, 0)} days ago): "
-                "a website or mail service is being prepared."
+                f"First TLS certificate for this name was issued {s.first_cert:%Y-%m-%d} ({max(age, 0)} days ago): "
+                "a website or mail service was set up recently."
             )
 
     if s.registered_on is not None:

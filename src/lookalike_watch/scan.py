@@ -267,6 +267,8 @@ async def run_scan(
         if own_client:
             await client.aclose()
 
+    errors = sum(1 for r in dns_results.values() if r.error)
+    sources["dns"] = f"{len(dns_results)} names looked up, {errors} errors/timeouts"
     findings: list[Finding] = []
     for d, r in dns_results.items():
         if not r.registered:

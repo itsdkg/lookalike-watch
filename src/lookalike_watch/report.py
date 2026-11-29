@@ -123,6 +123,7 @@ summary::-webkit-details-marker{display:none}
 table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-align:top}
 td:first-child{color:var(--muted);white-space:nowrap;width:120px}
 footer{margin-top:32px;color:var(--muted);font-size:13px}
+a{color:var(--accent)}
 """
 
 

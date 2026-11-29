@@ -157,4 +157,4 @@ MIT, see [LICENSE](LICENSE).
 
 ---
 
-Built by the team behind [Ojava](https://ojava.ch), a security monitoring service for small and medium-sized businesses.
+Made by Dhanush Kalyan Guntaka, founder of [Ojava](https://ojava.ch), security monitoring for small businesses in Switzerland.

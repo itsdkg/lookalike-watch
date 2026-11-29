@@ -1,0 +1,45 @@
+[project]
+name = "lookalike-watch"
+version = "0.1.0"
+description = "Find look-alike domains of your brand that fraudsters register for phishing and fake invoices, using public DNS, certificate-transparency and RDAP data only."
+readme = "README.md"
+license = "MIT"
+keywords = ["security", "phishing", "typosquatting", "domains", "certificate-transparency", "rdap", "invoice-fraud"]
+authors = [
+    { name = "Dhanush Kalyan Guntaka" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "dnspython>=2.9.2",
+    "httpx>=0.29.0",
+    "idna>=3.20",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.6",
+]
+
+[project.scripts]
+lookalike-watch = "lookalike_watch.cli:main"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

@@ -1,0 +1,18 @@
+# environments and secrets
+.env
+.venv/
+# local data: cache, SQLite state, reports
+data/
+reports/
+*.sqlite
+*.sqlite3
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+node_modules/
+.DS_Store

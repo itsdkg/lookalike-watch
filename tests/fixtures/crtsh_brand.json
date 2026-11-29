@@ -1,0 +1,6 @@
+[
+ {"issuer_ca_id":1,"issuer_name":"C=US, O=Let's Encrypt, CN=R11","common_name":"example-rechnung.ch","name_value":"example-rechnung.ch\nwww.example-rechnung.ch","id":9001,"not_before":"2026-11-20T08:00:00","not_after":"2027-02-18T08:00:00","serial_number":"aa01"},
+ {"issuer_ca_id":1,"issuer_name":"C=US, O=Let's Encrypt, CN=R11","common_name":"example-rechnung.ch","name_value":"example-rechnung.ch\nwww.example-rechnung.ch","id":9000,"not_before":"2026-11-20T08:00:00","not_after":"2027-02-18T08:00:00","serial_number":"aa01"},
+ {"issuer_ca_id":2,"issuer_name":"C=US, O=Google Trust Services, CN=WE1","common_name":"mail.example.ch","name_value":"mail.example.ch","id":8000,"not_before":"2026-10-01T00:00:00","not_after":"2026-12-30T00:00:00","serial_number":"bb02"},
+ {"issuer_ca_id":1,"issuer_name":"C=US, O=Let's Encrypt, CN=R10","common_name":"example-portal-login.com","name_value":"example-portal-login.com","id":7000,"not_before":"2026-11-25T00:00:00","not_after":"2027-02-23T00:00:00","serial_number":"cc03"}
+]

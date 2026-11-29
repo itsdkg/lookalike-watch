@@ -1,0 +1,6 @@
+{"objectClassName":"domain","ldhName":"EXAMPLE-INVOICE.COM","status":["client transfer prohibited"],
+ "events":[{"eventAction":"registration","eventDate":"2026-11-10T12:00:00Z"},{"eventAction":"expiration","eventDate":"2027-11-10T12:00:00Z"}],
+ "entities":[{"objectClassName":"entity","handle":"9999","roles":["registrar"],
+   "vcardArray":["vcard",[["version",{},"text","4.0"],["fn",{},"text","Test Registrar Ltd"]]],
+   "entities":[{"objectClassName":"entity","roles":["abuse"],
+     "vcardArray":["vcard",[["version",{},"text","4.0"],["fn",{},"text",""],["tel",{"type":"voice"},"uri","tel:+41.000000000"],["email",{},"text","abuse@registrar.test"]]]}]}]}

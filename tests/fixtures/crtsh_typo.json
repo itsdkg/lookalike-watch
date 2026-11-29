@@ -1,0 +1,4 @@
+[
+ {"issuer_ca_id":1,"issuer_name":"C=US, O=Let's Encrypt, CN=R11","common_name":"exampel.ch","name_value":"exampel.ch","id":6000,"not_before":"2024-03-01T00:00:00","not_after":"2024-05-30T00:00:00","serial_number":"dd04"},
+ {"issuer_ca_id":1,"issuer_name":"C=US, O=Let's Encrypt, CN=R11","common_name":"myexampel.ch","name_value":"myexampel.ch","id":6001,"not_before":"2026-11-01T00:00:00","not_after":"2027-01-30T00:00:00","serial_number":"dd05"}
+]

@@ -202,7 +202,9 @@ async def run_scan(
                 res = await ct.for_domain(d)
                 if res is not None:
                     certs_by_domain[d] = merge(certs_by_domain.get(d, []), res)
-            sources["crt.sh"] = f"{ct.requests_made} requests (rest from cache), {len(ct.failures)} failed"
+            sources["crt.sh"] = (
+                f"{ct.requests_made} new requests (others answered from cache), {len(ct.failures)} failed"
+            )
             if ct.failures:
                 notes.append(
                     "crt.sh did not answer for: "
@@ -221,7 +223,8 @@ async def run_scan(
                     if res is not None:
                         certs_by_domain[d] = merge(certs_by_domain.get(d, []), res)
                 sources["certspotter"] = (
-                    f"{cs_client.requests_made} requests (rest from cache), {len(cs_client.failures)} failed"
+                    f"{cs_client.requests_made} new requests (others answered from cache), "
+                    f"{len(cs_client.failures)} failed"
                 )
                 if cs_client.failures:
                     notes.append("Cert Spotter did not answer for: " + "; ".join(cs_client.failures[:5]) + ".")

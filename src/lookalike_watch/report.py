@@ -130,7 +130,7 @@ def _li(items: list[str]) -> str:
     return "".join(f"<li>{escape(i)}</li>" for i in items)
 
 
-def _finding_html(f: Finding, show_change: bool) -> str:
+def _finding_html(f: Finding, show_change: bool, first: bool = False) -> str:
     name = escape(f.display)
     puny = f' <span class="mono muted">{escape(f.domain)}</span>' if f.display != f.domain else ""
     flags = "".join(f'<span class="flag">{escape(x)}</span>' for x in f.flags)
@@ -164,7 +164,7 @@ def _finding_html(f: Finding, show_change: bool) -> str:
             )
             + "</ul>"
         )
-    open_attr = " open" if f.level == "high" else ""
+    open_attr = " open" if f.level == "high" or first else ""
     return (
         f"<details{open_attr}><summary><span class='score'>{f.points}</span>"
         f"<span class='badge {escape(f.level)}'>{escape(f.level)}</span>"
@@ -194,7 +194,10 @@ def to_html(result: ScanResult, findings: list[Finding], diff: Diff | None = Non
         (with_mx, "can receive mail"),
     ]
     tiles_html = "".join(f"<div class='tile'><b>{n}</b><span>{escape(t)}</span></div>" for n, t in tiles)
-    body = "".join(_finding_html(f, diff is not None) for f in findings) or "<p class='muted'>No findings.</p>"
+    body = (
+        "".join(_finding_html(f, diff is not None, i == 0) for i, f in enumerate(findings))
+        or "<p class='muted'>No findings.</p>"
+    )
     defensive = ""
     if result.defensive:
         defensive = (
@@ -217,7 +220,8 @@ lookalike-watch {escape(result.tool_version)}.</div>
 <h2>Findings</h2>
 {body}
 {defensive}{gone}
-<footer>Data from public DNS, crt.sh certificate-transparency search and RDAP only. Scores are heuristics:
-check each domain before acting. A registered look-alike is not proof of bad intent.</footer>
+<footer>Data from public DNS, certificate-transparency search (crt.sh, optionally Cert Spotter)
+and RDAP only. Scores are heuristics: check each domain before acting.
+A registered look-alike is not proof of bad intent.</footer>
 </main></body></html>
 """

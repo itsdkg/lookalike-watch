@@ -172,7 +172,8 @@ def _actions(s: Signals, level: str) -> list[str]:
     acts = ["Confirm it is not yours or a partner's; if it is, list it with --owned so it stops appearing."]
     if s.has_mx or level in ("high", "medium"):
         acts.append(
-            f"Add {s.candidate.domain} to your mail-filter blocklist (for example the Microsoft 365 "
+            f"If you have no business with its owner, add {s.candidate.domain} to your mail-filter blocklist "
+            "(for example the Microsoft 365 "
             "Tenant Allow/Block List or Google Workspace blocked senders)."
         )
     if level == "high" or (s.candidate.kind == "added-word" and s.candidate.word in PAYMENT_WORDS):
